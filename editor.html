@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Редактор био</title>
+  <style>
+    :root {
+      --bg: #151714;
+      --panel: #1d201c;
+      --line: #363b34;
+      --text: #eceee9;
+      --dim: #a3aa9e;
+      --accent: #c9d8b6;
+    }
+
+    * { box-sizing: border-box; margin: 0; }
+    [hidden] { display: none !important; }
+
+    body {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.45 system-ui, sans-serif;
+    }
+
+    button, input { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Панель настроек */
+    #panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+    }
+
+    #fields { flex: 1; overflow-y: auto; padding: 20px; }
+    h1 { font-size: 20px; margin-bottom: 16px; }
+    h2 { font-size: 15px; margin: 24px 0 10px; }
+
+    label, .file { display: block; margin-bottom: 12px; }
+    .name { display: flex; justify-content: space-between; margin-bottom: 4px; color: var(--dim); font-size: 13px; }
+
+    input[type='text'], input[type='number'] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--bg);
+    }
+
+    input[type='range'] { width: 100%; accent-color: var(--accent); }
+
+    .row { display: flex; gap: 8px; }
+
+    .button {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--bg);
+      cursor: pointer;
+    }
+    .button:hover { border-color: var(--dim); }
+    .pick { flex: 1; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+
+    .note { margin-top: 6px; color: #f0c987; font-size: 13px; }
+
+    /* Сохранение */
+    #save { padding: 16px 20px; border-top: 1px solid var(--line); }
+    #save .button { width: 100%; }
+    #save .main { border-color: var(--accent); background: var(--accent); color: #1b2114; font-weight: 600; }
+    #save ol { margin: 0; padding-left: 20px; }
+    #save li + li { margin-top: 14px; }
+    #save p { margin-top: 6px; color: var(--dim); font-size: 13px; }
+    #save a { color: var(--accent); }
+
+    /* Предпросмотр */
+    #stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    #toolbar { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 20px; }
+    .switch { display: flex; }
+    .switch .button { border-radius: 0; }
+    .switch .button:first-child { border-radius: 6px 0 0 6px; }
+    .switch .button:last-child { border-left: 0; border-radius: 0 6px 6px 0; }
+    .switch [aria-pressed='true'] { background: var(--accent); color: #1b2114; }
+
+    #viewport { position: relative; flex: 1; overflow: hidden; }
+    #frame {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      border: 0;
+      border-radius: 10px;
+      background: #000;
+      transform-origin: top left;
+    }
+
+    @media (max-width: 800px) {
+      body { grid-template-columns: 1fr; grid-template-rows: 45vh 1fr; }
+      #stage { order: -1; }
+      #panel { border-right: 0; border-top: 1px solid var(--line); }
+      #toolbar { padding: 8px 12px; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <section id="panel">
+    <div id="fields">
+      <h1>Редактор био</h1>
+
+      <h2>Тексты</h2>
+      <label><span class="name">Имя</span><input type="text" data-key="name"></label>
+      <label><span class="name">Био</span><input type="text" data-key="bio"></label>
+      <label><span class="name">Текст на стартовом экране</span><input type="text" data-key="startText"></label>
+      <label><span class="name">Название вкладки</span><input type="text" data-key="title"></label>
+
+      <h2>Фон</h2>
+      <div class="file" data-file="background" data-accept="video/mp4,video/webm,image/*"></div>
+      <label><span class="name">Размытие <output></output></span><input type="range" min="0" max="30" step="1" data-key="backgroundBlur"></label>
+
+      <h2>Фото профиля</h2>
+      <div class="file" data-file="avatar" data-accept="image/*"></div>
+
+      <h2>Музыка</h2>
+      <div class="file" data-file="music" data-accept="audio/*" data-removable></div>
+      <label><span class="name">Громкость <output></output></span><input type="range" min="0" max="1" step="0.05" data-key="volume"></label>
+
+      <h2>Ссылки</h2>
+      <label><span class="name">GitHub</span><input type="text" data-key="github" placeholder="Пусто: иконки не будет"></label>
+      <label><span class="name">Discord</span><input type="text" data-key="discord" placeholder="Пусто: иконки не будет"></label>
+      <label><span class="name">Telegram</span><input type="text" data-key="telegram" placeholder="Пусто: иконки не будет"></label>
+
+      <h2>Остальное</h2>
+      <label><span class="name">Начальное число просмотров</span><input type="number" min="0" step="1" data-key="viewsStart"></label>
+      <label><span class="name">Наклон карточки за мышкой <output></output></span><input type="range" min="0" max="40" step="1" data-key="maxTilt"></label>
+    </div>
+
+    <div id="save">
+      <p id="no-changes" style="margin:0">Меняй что угодно: на сайт ничего не попадёт, пока не сохранишь.</p>
+      <ol id="steps" hidden>
+        <li id="step-files">
+          <button type="button" class="button main" id="download">Скачать новые файлы</button>
+          <p>Потом перетащи их из «Загрузок» <a href="https://github.com/5rry/bio/upload/main/assets" target="_blank" rel="noopener">на эту страницу GitHub</a> и нажми Commit changes.</p>
+        </li>
+        <li>
+          <button type="button" class="button main" id="copy">Скопировать настройки</button>
+          <p id="copy-help">Потом открой <a href="https://github.com/5rry/bio/edit/main/config.js" target="_blank" rel="noopener">config.js на GitHub</a>, нажми Ctrl+A, Ctrl+V и Commit changes. Сайт обновится через пару минут.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <main id="stage">
+    <div id="toolbar">
+      <div class="switch" id="device">
+        <button type="button" class="button" data-value="desktop" aria-pressed="true">Компьютер</button>
+        <button type="button" class="button" data-value="phone" aria-pressed="false">Телефон</button>
+      </div>
+      <div class="switch" id="screen">
+        <button type="button" class="button" data-value="card" aria-pressed="true">Карточка</button>
+        <button type="button" class="button" data-value="start" aria-pressed="false">Стартовый экран</button>
+      </div>
+    </div>
+    <div id="viewport"><iframe id="frame" title="Предпросмотр сайта"></iframe></div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const frame = $('frame');
+    const SIZES = { desktop: [1440, 810], phone: [390, 780] };
+    const UPLOAD_LIMIT = 25 * 1024 * 1024; // больше GitHub через сайт не примет
+    const HEAVY = 5 * 1024 * 1024;
+
+    let configText = '';   // исходный config.js с комментариями
+    let saved = {};        // настройки, которые сейчас на сайте
+    let draft = {};        // то, что выбрано в редакторе
+    const newFiles = {};   // выбранные с компьютера файлы: { background: { file, url } }
+
+    // ===== Предпросмотр =====
+    function previewSettings() {
+      const settings = { ...draft };
+      // # с именем файла нужен, чтобы сайт отличил видео от картинки
+      for (const [key, { file, url }] of Object.entries(newFiles)) settings[key] = `${url}#${file.name}`;
+      return settings;
+    }
+
+    function openPreview() {
+      frame.previewConfig = previewSettings();
+      frame.src = `index.html?preview=${Date.now()}`;
+    }
+
+    frame.addEventListener('load', () => {
+      const page = frame.contentDocument;
+      if (!page?.getElementById('start-screen') || value('screen') !== 'card') return;
+      page.getElementById('start-screen').click();
+      if (draft.music) page.getElementById('volume-icon').click(); // музыка молчит, пока не включишь
+    });
+
+    function refresh() {
+      frame.contentWindow?.updatePreview?.(previewSettings());
+
+      const hasFiles = Object.keys(newFiles).length > 0;
+      const hasChanges = hasFiles || Object.keys(saved).some((key) => draft[key] !== saved[key]);
+      $('no-changes').hidden = hasChanges;
+      $('steps').hidden = !hasChanges;
+      $('step-files').hidden = !hasFiles;
+      $('copy').textContent = 'Скопировать настройки';
+    }
+
+    function fitFrame() {
+      const [width, height] = SIZES[value('device')];
+      const box = $('viewport');
+      const scale = Math.min((box.clientWidth - 40) / width, (box.clientHeight - 20) / height, 1);
+      frame.style.width = `${width}px`;
+      frame.style.height = `${height}px`;
+      frame.style.transform = `scale(${scale}) translateX(-50%)`;
+    }
+
+    // ===== Переключатели =====
+    const value = (id) => $(id).querySelector('[aria-pressed="true"]').dataset.value;
+
+    function setupSwitch(id, onChange) {
+      $(id).addEventListener('click', ({ target }) => {
+        if (!target.dataset.value) return;
+        for (const button of $(id).children) button.setAttribute('aria-pressed', button === target);
+        onChange();
+      });
+    }
+
+    // ===== Поля =====
+    function setupInput(input) {
+      const key = input.dataset.key;
+      const output = input.parentElement.querySelector('output');
+      const isNumber = input.type !== 'text';
+      input.value = saved[key];
+      if (output) output.textContent = input.value;
+
+      input.addEventListener('input', () => {
+        draft[key] = isNumber ? Number(input.value) : input.value.trim();
+        if (output) output.textContent = input.value;
+        refresh();
+      });
+    }
+
+    // ===== Файлы =====
+    // Картинки уменьшаются и сохраняются в webp, чтобы сайт грузился быстро
+    async function shrinkImage(file, maxSize) {
+      if (!file.type.startsWith('image/') || /gif|svg/.test(file.type)) return file;
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(maxSize / Math.max(bitmap.width, bitmap.height), 1);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((done) => canvas.toBlob(done, 'image/webp', 0.85));
+      if (!blob || blob.type !== 'image/webp' || blob.size >= file.size) return file;
+      return new File([blob], 'image.webp', { type: blob.type });
+    }
+
+    // Новое имя для каждого файла, чтобы браузеры не показывали старый из кэша
+    function makeName(key, file) {
+      const extension = file.name.split('.').pop().toLowerCase();
+      const stamp = new Date().toISOString().slice(2, 19).replace(/\D/g, '');
+      return `${key}-${stamp}.${extension}`;
+    }
+
+    const megabytes = (size) => `${(size / 1024 / 1024).toFixed(1)} МБ`;
+
+    function setupFile(box) {
+      const key = box.dataset.file;
+      box.innerHTML = `
+        <div class="row">
+          <button type="button" class="button pick"></button>
+          <button type="button" class="button clear" hidden></button>
+        </div>
+        <p class="note" role="status" hidden></p>
+        <input type="file" hidden>`;
+      const input = box.querySelector('input');
+      const pick = box.querySelector('.pick');
+      const clear = box.querySelector('.clear');
+      const note = box.querySelector('.note');
+      input.accept = box.dataset.accept;
+
+      const show = (label, message = '') => {
+        const changed = draft[key] !== saved[key];
+        pick.textContent = label;
+        clear.textContent = changed ? 'Вернуть' : 'Убрать';
+        clear.hidden = !changed && !('removable' in box.dataset && draft[key]);
+        note.textContent = message;
+        note.hidden = !message;
+      };
+
+      const forget = () => {
+        if (newFiles[key]) URL.revokeObjectURL(newFiles[key].url);
+        delete newFiles[key];
+      };
+
+      const setValue = (path) => {
+        draft[key] = path;
+        // Кадр-заглушка подходит только к старому видео
+        if (key === 'background') draft.backgroundPreview = path === saved.background ? saved.backgroundPreview : '';
+      };
+
+      pick.addEventListener('click', () => input.click());
+
+      input.addEventListener('change', async () => {
+        const original = input.files[0];
+        input.value = '';
+        if (!original) return;
+        let file;
+        try {
+          file = await shrinkImage(original, key === 'avatar' ? 400 : 1920);
+        } catch {
+          return show(pick.textContent, 'Не получилось открыть эту картинку. Попробуй jpg или png.');
+        }
+        forget();
+        file = new File([file], makeName(key, file), { type: file.type });
+        newFiles[key] = { file, url: URL.createObjectURL(file) };
+        setValue(`assets/${file.name}`);
+
+        let message = '';
+        if (file.size > UPLOAD_LIMIT) message = `Файл ${megabytes(file.size)}, а GitHub принимает до 25 МБ. Сожми его.`;
+        else if (file.size > HEAVY) message = `Файл ${megabytes(file.size)}, сайт будет грузиться медленно. Лучше до 3 МБ.`;
+        show(original.name, message);
+        refresh();
+      });
+
+      clear.addEventListener('click', () => {
+        const wasChanged = draft[key] !== saved[key];
+        forget();
+        setValue(wasChanged ? saved[key] : '');
+        show(draft[key] ? 'Выбрать файл' : 'Без файла. Выбрать');
+        refresh();
+      });
+
+      show(draft[key] ? 'Выбрать файл' : 'Без файла. Выбрать');
+    }
+
+    // ===== Сохранение =====
+    // Меняет только значения, комментарии в config.js остаются
+    function buildConfig() {
+      let text = configText;
+      for (const [key, current] of Object.entries(draft)) {
+        if (current === saved[key]) continue;
+        const literal = typeof current === 'number'
+          ? String(current)
+          : `'${current.replace(/[\\']/g, '\\$&')}'`;
+        text = text.replace(
+          new RegExp(`^(\\s*${key}:\\s*)('(?:[^'\\\\]|\\\\.)*'|"(?:[^"\\\\]|\\\\.)*"|-?[\\d.]+)`, 'm'),
+          (_, start) => start + literal,
+        );
+      }
+      return text;
+    }
+
+    $('download').addEventListener('click', async () => {
+      for (const { file, url } of Object.values(newFiles)) {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = file.name;
+        link.click();
+        await new Promise((done) => setTimeout(done, 300));
+      }
+    });
+
+    $('copy').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(buildConfig());
+        $('copy').textContent = 'Скопировано';
+      } catch {
+        $('copy').textContent = 'Браузер не дал скопировать, разреши буфер обмена';
+      }
+    });
+
+    // ===== Запуск =====
+    async function start() {
+      const response = await fetch('config.js', { cache: 'no-store' });
+      configText = await response.text();
+      saved = new Function(`${configText}\nreturn CONFIG;`)();
+      draft = { ...saved };
+
+      document.querySelectorAll('[data-key]').forEach(setupInput);
+      document.querySelectorAll('[data-file]').forEach(setupFile);
+      setupSwitch('device', fitFrame);
+      setupSwitch('screen', openPreview);
+      addEventListener('resize', fitFrame);
+      fitFrame();
+      openPreview();
+    }
+
+    start().catch((error) => {
+      console.error(error);
+      $('no-changes').textContent = 'Не получилось прочитать config.js. Скорее всего, в нём пропала кавычка или запятая.';
+    });
+  </script>
+</body>
+</html>
