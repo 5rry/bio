@@ -1,12 +1,4 @@
-// ===== Настройки: всё, что захочется поменять, лежит здесь =====
-const CONFIG = {
-  startText: '(￣o￣) zzZZzzZZ',
-  name: 'dont',
-  bio: 'sleep',
-  volume: 0.3,        // громкость при входе, от 0 до 1
-  baseViews: 16466,   // с какого числа начинается счётчик
-  maxTilt: 20,        // наклон карточки за мышкой, в градусах
-};
+// Логика сайта. Настройки лежат в config.js, сюда лезть не нужно
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,9 +22,11 @@ function typeText(element, text, delay) {
 function enterSite() {
   startScreen.hidden = true;
   card.hidden = false;
-  volumeControl.hidden = false;
 
-  music.play().catch(console.error);
+  if (CONFIG.music) {
+    volumeControl.hidden = false;
+    music.play().catch(console.error);
+  }
   typeText($('profile-name'), CONFIG.name, 150);
 }
 
@@ -42,17 +36,72 @@ function setMuted(muted) {
   volumeIcon.setAttribute('aria-pressed', muted);
 }
 
-// ===== Счётчик: считает только в браузере посетителя (localStorage) =====
-function countVisit() {
-  let views = CONFIG.baseViews + 1;
-  try {
-    const saved = Number(localStorage.getItem('totalVisitorCount'));
-    if (saved > CONFIG.baseViews) views = saved;
-    localStorage.setItem('totalVisitorCount', views);
-  } catch {
-    // localStorage может быть запрещён, тогда просто показываем число
+// ===== Фон: видео или картинка, смотря какой файл указан =====
+function setBackground() {
+  const isVideo = /\.(mp4|webm|mov|m4v)$/i.test(CONFIG.background);
+  const media = document.createElement(isVideo ? 'video' : 'img');
+
+  if (isVideo) {
+    Object.assign(media, { muted: true, loop: true, autoplay: true, playsInline: true });
+    if (CONFIG.backgroundPreview) media.poster = CONFIG.backgroundPreview;
+  } else {
+    media.alt = '';
   }
-  $('visitor-count').textContent = views.toLocaleString();
+  if (CONFIG.backgroundBlur > 0) {
+    media.style.filter = `blur(${CONFIG.backgroundBlur}px)`;
+    media.style.transform = 'scale(1.05)'; // прячет светлые края размытия
+  }
+
+  media.src = CONFIG.background;
+  $('background').append(media);
+}
+
+// ===== Ссылки: пустая ссылка прячет иконку =====
+function setLinks() {
+  for (const site of ['github', 'discord', 'telegram']) {
+    const link = $(`link-${site}`);
+    link.hidden = !CONFIG[site];
+    if (CONFIG[site]) link.href = CONFIG[site];
+  }
+}
+
+// ===== Счётчик просмотров =====
+// Общее число хранит бесплатный сервис Abacus (abacus.jasoncameron.dev).
+// Один человек прибавляет не больше одного просмотра в день.
+const COUNTER_API = 'https://abacus.jasoncameron.dev';
+const COUNTER_ID = '5rry.github.io/bio-views';
+
+// localStorage бывает запрещён, поэтому ошибки просто пропускаем
+const storage = {
+  get(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, value); } catch { /* не страшно */ }
+  },
+};
+
+async function updateViews() {
+  const show = (views) => {
+    $('visitor-count').textContent = (CONFIG.viewsStart + views).toLocaleString();
+  };
+  show(Number(storage.get('views')) || 0); // последнее известное число, пока ждём ответ
+
+  // Локальный просмотр на своём компьютере в счётчик не идёт
+  const isLive = location.hostname.endsWith('github.io');
+  const today = new Date().toDateString();
+  const isNewVisit = isLive && storage.get('lastVisit') !== today;
+
+  try {
+    const response = await fetch(`${COUNTER_API}/${isNewVisit ? 'hit' : 'get'}/${COUNTER_ID}`);
+    if (!response.ok) return;
+    const { value } = await response.json();
+    show(value);
+    storage.set('views', value);
+    if (isNewVisit) storage.set('lastVisit', today);
+  } catch (error) {
+    console.warn('Счётчик просмотров недоступен', error);
+  }
 }
 
 // ===== Наклон карточки за мышкой =====
@@ -69,10 +118,17 @@ function tiltCard(event) {
 }
 
 // ===== Запуск =====
+document.title = CONFIG.title;
+$('avatar').src = CONFIG.avatar;
+$('profile-bio').textContent = CONFIG.bio;
+setBackground();
+setLinks();
+updateViews();
+
+if (CONFIG.music) music.src = CONFIG.music;
 music.volume = CONFIG.volume;
 volumeSlider.value = CONFIG.volume;
-$('profile-bio').textContent = CONFIG.bio;
-countVisit();
+
 typeText($('start-text'), CONFIG.startText, 100);
 
 startScreen.addEventListener('click', enterSite, { once: true });

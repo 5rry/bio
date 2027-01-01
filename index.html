@@ -4,26 +4,23 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>@@@</title>
-  <link rel="preload" as="image" href="assets/poster.webp">
   <link rel="stylesheet" href="style.css">
+  <!-- Все настройки (фон, музыка, тексты, ссылки) лежат в config.js -->
+  <script src="config.js" defer></script>
   <script src="script.js" defer></script>
 </head>
 <body>
-  <!-- Фон. Видео уже размыто в самом файле, CSS-blur не нужен -->
-  <video id="background" autoplay loop muted playsinline poster="assets/poster.webp">
-    <source src="assets/background.mp4" type="video/mp4">
-  </video>
+  <!-- Сюда script.js вставляет фон из config.js -->
+  <div id="background"></div>
 
-  <audio id="background-music" loop preload="none">
-    <source src="assets/background_music.mp3" type="audio/mpeg">
-  </audio>
+  <audio id="background-music" loop preload="none"></audio>
 
-  <!-- Стартовый экран. Текст меняется в script.js -->
+  <!-- Стартовый экран -->
   <button id="start-screen" type="button" aria-label="Enter">
     <span id="start-text" class="typing"></span>
   </button>
 
-  <!-- Карточка. Имя и био меняются в script.js -->
+  <!-- Карточка -->
   <main id="profile-block" hidden>
     <div class="badges">
       <div class="has-tooltip">
@@ -33,7 +30,7 @@
     </div>
 
     <div class="profile-header">
-      <img src="assets/profile.webp" alt="Profile" class="profile-picture" width="150" height="150">
+      <img id="avatar" alt="Profile" class="profile-picture" width="150" height="150">
       <div class="profile-info">
         <h1 id="profile-name" class="typing"></h1>
         <p id="profile-bio"></p>
@@ -44,13 +41,13 @@
 
     <div class="profile-footer">
       <nav class="social-links">
-        <a href="https://github.com/dnn247" target="_blank" rel="noopener">
+        <a id="link-github" target="_blank" rel="noopener">
           <img src="assets/github.webp" alt="GitHub" width="36" height="36">
         </a>
-        <a href="https://discord.com/users/1120355695930392647" target="_blank" rel="noopener">
+        <a id="link-discord" target="_blank" rel="noopener">
           <img src="assets/discord.webp" alt="Discord" width="36" height="36">
         </a>
-        <a href="https://t.me/iqmaxxxx" target="_blank" rel="noopener">
+        <a id="link-telegram" target="_blank" rel="noopener">
           <img src="assets/telegram.webp" alt="Telegram" width="36" height="36">
         </a>
       </nav>
