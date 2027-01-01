@@ -7,31 +7,31 @@ const CONFIG = {
   // ----- Тексты -----
   title: '@@@',                  // название вкладки
   startText: '(￣o￣) zzZZzzZZ',  // текст на стартовом экране
-  name: 'dont',
-  bio: 'sleep',
+  name: 'paracosm',
+  bio: 'hi lol',
 
   // ----- Фото профиля -----
-  avatar: 'assets/profile.webp',
+  avatar: 'assets/avatar-270101225309.webp',
 
   // ----- Фон: видео (mp4, webm) или картинка (jpg, png, webp, gif) -----
   background: 'assets/background.mp4',
   // Картинка, пока грузится видео. Меняешь фон — поставь тут ''
   backgroundPreview: 'assets/poster.webp',
   // Размытие: 0 — нет, 10 — сильное. Текущее видео уже размыто само по себе
-  backgroundBlur: 0,
+  backgroundBlur: 1,
 
   // ----- Музыка (mp3). Поставь '', если музыка не нужна -----
-  music: 'assets/background_music.mp3',
-  volume: 0.3,                   // громкость при входе, от 0 до 1
+  music: 'assets/music-270101225751.mp3',
+  volume: 0.2,                   // громкость при входе, от 0 до 1
 
   // ----- Ссылки. Поставь '', чтобы убрать иконку -----
-  github: 'https://github.com/dnn247',
-  discord: 'https://discord.com/users/1120355695930392647',
-  telegram: 'https://t.me/iqmaxxxx',
+  github: 'https://github.com/5rry',
+  discord: 'https://discord.com/users/734718129296375879',
+  telegram: 'https://t.me/eurocides',
 
   // ----- Счётчик просмотров -----
-  viewsStart: 1000,              // к этому числу прибавляются реальные заходы
+  viewsStart: 5324,              // к этому числу прибавляются реальные заходы
 
   // ----- Наклон карточки за мышкой, в градусах (0 — выключить) -----
-  maxTilt: 20,
+  maxTilt: 11,
 };
