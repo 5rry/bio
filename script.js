@@ -2,6 +2,10 @@
 
 const $ = (id) => document.getElementById(id);
 
+// Редактор (editor.html) открывает сайт внутри себя и передаёт свои настройки
+const previewConfig = window.frameElement?.previewConfig;
+let config = previewConfig ?? CONFIG;
+
 const startScreen = $('start-screen');
 const card = $('profile-block');
 const music = $('background-music');
@@ -10,12 +14,21 @@ const volumeIcon = $('volume-icon');
 const volumeSlider = $('volume-slider');
 
 // Печатает текст по буквам. Мигающий курсор сделан в CSS (.typing)
+const typingTimers = new Map();
+
 function typeText(element, text, delay) {
+  clearInterval(typingTimers.get(element));
   let length = 0;
   const timer = setInterval(() => {
     element.textContent = text.slice(0, ++length);
     if (length >= text.length) clearInterval(timer);
   }, delay);
+  typingTimers.set(element, timer);
+}
+
+function setText(element, text) {
+  clearInterval(typingTimers.get(element));
+  element.textContent = text;
 }
 
 // ===== Вход на сайт =====
@@ -23,11 +36,11 @@ function enterSite() {
   startScreen.hidden = true;
   card.hidden = false;
 
-  if (CONFIG.music) {
+  if (config.music) {
     volumeControl.hidden = false;
     music.play().catch(console.error);
   }
-  typeText($('profile-name'), CONFIG.name, 150);
+  typeText($('profile-name'), config.name, 150);
 }
 
 // ===== Звук =====
@@ -38,30 +51,30 @@ function setMuted(muted) {
 
 // ===== Фон: видео или картинка, смотря какой файл указан =====
 function setBackground() {
-  const isVideo = /\.(mp4|webm|mov|m4v)$/i.test(CONFIG.background);
+  const isVideo = /\.(mp4|webm|mov|m4v)$/i.test(config.background);
   const media = document.createElement(isVideo ? 'video' : 'img');
 
   if (isVideo) {
     Object.assign(media, { muted: true, loop: true, autoplay: true, playsInline: true });
-    if (CONFIG.backgroundPreview) media.poster = CONFIG.backgroundPreview;
+    if (config.backgroundPreview) media.poster = config.backgroundPreview;
   } else {
     media.alt = '';
   }
-  if (CONFIG.backgroundBlur > 0) {
-    media.style.filter = `blur(${CONFIG.backgroundBlur}px)`;
+  if (config.backgroundBlur > 0) {
+    media.style.filter = `blur(${config.backgroundBlur}px)`;
     media.style.transform = 'scale(1.05)'; // прячет светлые края размытия
   }
 
-  media.src = CONFIG.background;
-  $('background').append(media);
+  media.src = config.background;
+  $('background').replaceChildren(media);
 }
 
 // ===== Ссылки: пустая ссылка прячет иконку =====
 function setLinks() {
   for (const site of ['github', 'discord', 'telegram']) {
     const link = $(`link-${site}`);
-    link.hidden = !CONFIG[site];
-    if (CONFIG[site]) link.href = CONFIG[site];
+    link.hidden = !config[site];
+    if (config[site]) link.href = config[site];
   }
 }
 
@@ -83,12 +96,12 @@ const storage = {
 
 async function updateViews() {
   const show = (views) => {
-    $('visitor-count').textContent = (CONFIG.viewsStart + views).toLocaleString();
+    $('visitor-count').textContent = (config.viewsStart + views).toLocaleString();
   };
   show(Number(storage.get('views')) || 0); // последнее известное число, пока ждём ответ
 
-  // Локальный просмотр на своём компьютере в счётчик не идёт
-  const isLive = location.hostname.endsWith('github.io');
+  // Редактор и просмотр на своём компьютере в счётчик не идут
+  const isLive = location.hostname.endsWith('github.io') && !previewConfig;
   const today = new Date().toDateString();
   const isNewVisit = isLive && storage.get('lastVisit') !== today;
 
@@ -114,22 +127,57 @@ function tiltCard(event) {
   // Карточка всегда по центру окна
   const x = (event.clientX - innerWidth / 2) / card.offsetWidth;
   const y = (event.clientY - innerHeight / 2) / card.offsetHeight;
-  setTilt(y * CONFIG.maxTilt, -x * CONFIG.maxTilt);
+  setTilt(y * config.maxTilt, -x * config.maxTilt);
+}
+
+// ===== Применение настроек =====
+function applySettings() {
+  document.title = config.title;
+  $('profile-bio').textContent = config.bio;
+  $('avatar').src = config.avatar;
+  setBackground();
+  setLinks();
+
+  if (config.music) music.src = config.music;
+  music.volume = config.volume;
+  volumeSlider.value = config.volume;
+}
+
+// Редактор вызывает это при каждом изменении
+function updatePreview(next) {
+  const changed = (...keys) => keys.some((key) => next[key] !== config[key]);
+  const newBackground = changed('background', 'backgroundPreview', 'backgroundBlur');
+  const newMusic = changed('music');
+  const newViews = changed('viewsStart');
+  config = { ...next };
+
+  setText($('start-text'), config.startText);
+  setText($('profile-name'), config.name);
+  $('profile-bio').textContent = config.bio;
+  if ($('avatar').getAttribute('src') !== config.avatar) $('avatar').src = config.avatar;
+  if (newBackground) setBackground();
+  if (newViews) updateViews();
+  setLinks();
+
+  music.volume = config.volume;
+  volumeSlider.value = config.volume;
+  if (newMusic) {
+    const wasPlaying = !music.paused;
+    volumeControl.hidden = !config.music || card.hidden;
+    if (config.music) {
+      music.src = config.music;
+      if (wasPlaying) music.play().catch(console.error);
+    } else {
+      music.removeAttribute('src');
+      music.load();
+    }
+  }
 }
 
 // ===== Запуск =====
-document.title = CONFIG.title;
-$('avatar').src = CONFIG.avatar;
-$('profile-bio').textContent = CONFIG.bio;
-setBackground();
-setLinks();
+applySettings();
 updateViews();
-
-if (CONFIG.music) music.src = CONFIG.music;
-music.volume = CONFIG.volume;
-volumeSlider.value = CONFIG.volume;
-
-typeText($('start-text'), CONFIG.startText, 100);
+typeText($('start-text'), config.startText, 100);
 
 startScreen.addEventListener('click', enterSite, { once: true });
 volumeIcon.addEventListener('click', () => setMuted(!music.muted));
